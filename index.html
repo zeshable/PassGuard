@@ -3,25 +3,39 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    />
+    <meta
+      name="description"
+      content="PassGuard is a privacy-focused password security analyzer."
+    />
     <title>PassGuard | Password Security Analyzer</title>
   </head>
 
   <body>
-    <header>
-      <h1>PassGuard</h1>
+    <header class="site-header">
+      <div class="brand">PassGuard</div>
       <p>Advanced Password Security Analyzer</p>
+      <span class="version">Security Engine v0.3</span>
     </header>
 
     <main>
       <section class="analyzer">
-        <h2>How secure is your password?</h2>
+        <h1>How secure is your password?</h1>
 
         <p class="description">
-          Analyze password strength without exposing your credentials.
+          Evaluate password strength, predictable patterns,
+          and estimated resistance to guessing attacks.
         </p>
 
-        <label for="password">Enter a password</label>
+        <div class="privacy-notice">
+          Analysis runs locally in your browser.
+          Use fictional test passwords rather than active credentials.
+        </div>
+
+        <label for="password">Enter a test password</label>
 
         <div class="password-container">
           <input
@@ -29,26 +43,131 @@
             id="password"
             placeholder="Enter a test password..."
             autocomplete="off"
+            autocapitalize="off"
             spellcheck="false"
+            aria-describedby="password-help"
           />
 
-          <button id="toggle-password" type="button">
+          <button
+            id="toggle-password"
+            type="button"
+            aria-pressed="false"
+          >
             Show
           </button>
         </div>
 
-        <button id="analyze-button" type="button">
-          Analyze Password
-        </button>
+        <p id="password-help" class="helper-text">
+          Maximum analysis length: 128 Unicode code points.
+        </p>
 
-        <div id="results" aria-live="polite">
-          Password analysis results will appear here.
+        <div class="button-row">
+          <button id="analyze-button" type="button">
+            Analyze Password
+          </button>
+
+          <button id="clear-button" type="button">
+            Clear
+          </button>
         </div>
+
+        <p id="status" role="status" aria-live="polite"></p>
+
+        <section id="analysis-dashboard" hidden>
+          <div class="result-card">
+            <h2>Password strength</h2>
+
+            <div class="strength-header">
+              <span id="strength-label"></span>
+              <span id="strength-score"></span>
+            </div>
+
+            <div class="strength-track">
+              <div id="strength-bar"></div>
+            </div>
+
+            <p class="helper-text">
+              Estimated guessability, not a guarantee of security.
+            </p>
+          </div>
+
+          <div class="result-card">
+            <h2>Password characteristics</h2>
+
+            <div class="metrics-grid">
+              <div class="metric">
+                <span>Length</span>
+                <strong id="password-length"></strong>
+              </div>
+
+              <div class="metric">
+                <span>Character types</span>
+                <strong id="character-types"></strong>
+              </div>
+
+              <div class="metric full-width">
+                <span>Estimated guesses</span>
+                <strong id="estimated-guesses"></strong>
+              </div>
+            </div>
+
+            <ul id="character-list" class="detail-list"></ul>
+          </div>
+
+          <div class="result-card">
+            <h2>Detected patterns</h2>
+            <ul id="pattern-list" class="detail-list"></ul>
+          </div>
+
+          <div class="result-card">
+            <h2>Estimated cracking times</h2>
+
+            <div class="attack-grid">
+              <div class="attack-card">
+                <span>Online — rate limited</span>
+                <strong id="online-throttled"></strong>
+                <small>100 guesses/hour</small>
+              </div>
+
+              <div class="attack-card">
+                <span>Online — unthrottled</span>
+                <strong id="online-unthrottled"></strong>
+                <small>10 guesses/second</small>
+              </div>
+
+              <div class="attack-card">
+                <span>Offline — slow hash</span>
+                <strong id="offline-slow"></strong>
+                <small>10,000 guesses/second</small>
+              </div>
+
+              <div class="attack-card">
+                <span>Offline — fast hash</span>
+                <strong id="offline-fast"></strong>
+                <small>10 billion guesses/second</small>
+              </div>
+            </div>
+
+            <p class="helper-text">
+              Estimates depend on the attacker's resources,
+              guessing strategy, and the authentication system.
+            </p>
+          </div>
+
+          <div class="result-card">
+            <h2>Security recommendations</h2>
+            <ul
+              id="recommendation-list"
+              class="detail-list"
+            ></ul>
+          </div>
+        </section>
       </section>
     </main>
 
     <footer>
-      <p>Your password stays on your device.</p>
+      <p>PassGuard — Privacy-focused password security.</p>
+      <p>Powered by local zxcvbn password estimation.</p>
     </footer>
 
     <script type="module" src="/src/main.js"></script>
