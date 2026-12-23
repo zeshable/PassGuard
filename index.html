@@ -1,0 +1,56 @@
+
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PassGuard | Password Security Analyzer</title>
+  </head>
+
+  <body>
+    <header>
+      <h1>PassGuard</h1>
+      <p>Advanced Password Security Analyzer</p>
+    </header>
+
+    <main>
+      <section class="analyzer">
+        <h2>How secure is your password?</h2>
+
+        <p class="description">
+          Analyze password strength without exposing your credentials.
+        </p>
+
+        <label for="password">Enter a password</label>
+
+        <div class="password-container">
+          <input
+            type="password"
+            id="password"
+            placeholder="Enter a test password..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+
+          <button id="toggle-password" type="button">
+            Show
+          </button>
+        </div>
+
+        <button id="analyze-button" type="button">
+          Analyze Password
+        </button>
+
+        <div id="results" aria-live="polite">
+          Password analysis results will appear here.
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p>Your password stays on your device.</p>
+    </footer>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
