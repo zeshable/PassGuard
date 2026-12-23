@@ -3,6 +3,8 @@ PassGuard is a browser-based cybersecurity application designed to evaluate pass
 
 The application emphasizes privacy-preserving security analysis, secure random number generation, defensive programming, and performance optimization.
 
+**[Live Demo](https://zeshable.github.io/PassGuard/)**
+
 ## Features
 
 ### Advanced Password Analysis
