@@ -2,9 +2,8 @@
 import './style.css';
 
 import {
-  analyzePassword,
   MAX_PASSWORD_LENGTH
-} from './passwordAnalyzer.js';
+} from './config.js';
 
 import {
   checkPasswordBreach
@@ -47,7 +46,24 @@ const strengthColors = [
   '#10b981'
 ];
 
+// Application state
 let activeBreachController = null;
+let analyzerPromise = null;
+let analysisRequestId = 0;
+let generatorRevision = 0;
+
+// Load the analysis engine only when needed.
+function loadAnalyzer() {
+  if (!analyzerPromise) {
+    analyzerPromise = import('./passwordAnalyzer.js')
+      .catch(error => {
+        analyzerPromise = null;
+        throw error;
+      });
+  }
+
+  return analyzerPromise;
+}
 
 // Safely update text content.
 function setText(id, value) {
@@ -98,6 +114,14 @@ function validatePassword(password) {
   return true;
 }
 
+// Cancel outdated password analysis.
+function cancelAnalysis() {
+  analysisRequestId++;
+
+  analyzeButton.disabled = false;
+  analyzeButton.textContent = 'Analyze Password';
+}
+
 // Cancel any active breach request.
 function cancelBreachRequest() {
   if (activeBreachController) {
@@ -111,6 +135,7 @@ function cancelBreachRequest() {
 
 // Reset analysis and breach results.
 function resetResults() {
+  cancelAnalysis();
   cancelBreachRequest();
 
   dashboard.hidden = true;
@@ -198,9 +223,13 @@ function renderAnalysis(result) {
   status.textContent = 'Password analysis complete.';
 }
 
-// Run local password analysis.
-function runAnalysis() {
+// Run asynchronous local password analysis.
+async function runAnalysis() {
   const password = passwordInput.value;
+
+  cancelAnalysis();
+
+  const requestId = analysisRequestId;
 
   dashboard.hidden = true;
   status.textContent = '';
@@ -209,14 +238,37 @@ function runAnalysis() {
     return;
   }
 
+  analyzeButton.disabled = true;
+  analyzeButton.textContent = 'Analyzing...';
+
+  status.textContent = 'Loading password analysis engine...';
+
   try {
+    const { analyzePassword } = await loadAnalyzer();
+
+    // Ignore outdated analysis requests.
+    if (
+      requestId !== analysisRequestId ||
+      passwordInput.value !== password
+    ) {
+      return;
+    }
+
     const result = analyzePassword(password);
 
     renderAnalysis(result);
 
   } catch {
-    status.textContent =
-      'Unable to analyze this password.';
+    if (requestId === analysisRequestId) {
+      status.textContent =
+        'Unable to analyze this password. Try again or reload the page.';
+    }
+
+  } finally {
+    if (requestId === analysisRequestId) {
+      analyzeButton.disabled = false;
+      analyzeButton.textContent = 'Analyze Password';
+    }
   }
 }
 
@@ -262,8 +314,6 @@ function renderBreach(result) {
 // Run optional external breach lookup.
 async function runBreachCheck() {
   const password = passwordInput.value;
-
-  status.textContent = '';
 
   cancelBreachRequest();
   breachResult.hidden = true;
@@ -322,12 +372,18 @@ async function runBreachCheck() {
   }
 }
 
-// Generate a secure password.
-function runGenerator() {
-  generatorStatus.textContent = '';
+// Reset generated password state.
+function resetGeneratedPassword() {
+  generatorRevision++;
 
   generatedPassword.value = '';
   generatedResult.hidden = true;
+  generatorStatus.textContent = '';
+}
+
+// Generate a secure password.
+function runGenerator() {
+  resetGeneratedPassword();
 
   try {
     const password = generatePassword({
@@ -363,21 +419,26 @@ function runGenerator() {
 
 // Copy generated password with explicit user action.
 async function copyGeneratedPassword() {
-  if (!generatedPassword.value) {
+  const password = generatedPassword.value;
+  const revision = generatorRevision;
+
+  if (!password) {
     return;
   }
 
   try {
-    await navigator.clipboard.writeText(
-      generatedPassword.value
-    );
+    await navigator.clipboard.writeText(password);
 
-    generatorStatus.textContent =
-      'Password copied. Your system clipboard may retain it.';
+    if (revision === generatorRevision) {
+      generatorStatus.textContent =
+        'Password copied. Your system clipboard may retain it.';
+    }
 
   } catch {
-    generatorStatus.textContent =
-      'Clipboard unavailable. Select and copy the password manually.';
+    if (revision === generatorRevision) {
+      generatorStatus.textContent =
+        'Clipboard unavailable. Select and copy the password manually.';
+    }
   }
 }
 
@@ -390,7 +451,6 @@ function useGeneratedPassword() {
   resetResults();
 
   passwordInput.value = generatedPassword.value;
-
   passwordInput.type = 'password';
 
   toggleButton.textContent = 'Show';
@@ -406,10 +466,7 @@ function clearAll() {
   passwordInput.value = '';
   passwordInput.type = 'password';
 
-  generatedPassword.value = '';
-  generatedResult.hidden = true;
-
-  generatorStatus.textContent = '';
+  resetGeneratedPassword();
 
   toggleButton.textContent = 'Show';
   toggleButton.setAttribute('aria-pressed', 'false');
@@ -442,7 +499,7 @@ clearButton.addEventListener('click', clearAll);
 passwordInput.addEventListener('input', resetResults);
 
 passwordInput.addEventListener('keydown', event => {
-  if (event.key === 'Enter') {
+  if (event.key === 'Enter' && !analyzeButton.disabled) {
     runAnalysis();
   }
 });
@@ -460,13 +517,12 @@ usePasswordButton.addEventListener(
   useGeneratedPassword
 );
 
-// Invalidate old generated passwords when settings change.
+// Invalidate generated passwords when settings change.
 document.querySelectorAll(
   '.character-options input, #generator-length'
 ).forEach(element => {
-  element.addEventListener('input', () => {
-    generatedPassword.value = '';
-    generatedResult.hidden = true;
-    generatorStatus.textContent = '';
-  });
+  element.addEventListener(
+    'input',
+    resetGeneratedPassword
+  );
 });
