@@ -6,12 +6,38 @@ import {
   MAX_PASSWORD_LENGTH
 } from './passwordAnalyzer.js';
 
+import {
+  checkPasswordBreach
+} from './breachChecker.js';
+
+import {
+  generatePassword
+} from './passwordGenerator.js';
+
+// DOM references
 const passwordInput = document.getElementById('password');
 const toggleButton = document.getElementById('toggle-password');
 const analyzeButton = document.getElementById('analyze-button');
+const breachButton = document.getElementById('breach-button');
 const clearButton = document.getElementById('clear-button');
+
 const dashboard = document.getElementById('analysis-dashboard');
 const status = document.getElementById('status');
+
+const breachResult = document.getElementById('breach-result');
+const breachLabel = document.getElementById('breach-label');
+
+const lengthInput = document.getElementById('generator-length');
+const lengthValue = document.getElementById('length-value');
+
+const generateButton = document.getElementById('generate-button');
+const generatedResult = document.getElementById('generated-result');
+const generatedPassword = document.getElementById('generated-password');
+
+const copyButton = document.getElementById('copy-button');
+const usePasswordButton = document.getElementById('use-password-button');
+
+const generatorStatus = document.getElementById('generator-status');
 
 const strengthColors = [
   '#ef4444',
@@ -21,25 +47,31 @@ const strengthColors = [
   '#10b981'
 ];
 
+let activeBreachController = null;
+
+// Safely update text content.
 function setText(id, value) {
   document.getElementById(id).textContent = value;
 }
 
+// Safely render a list.
 function renderList(id, items) {
   const list = document.getElementById(id);
 
   list.replaceChildren();
 
   for (const item of items) {
-    const listItem = document.createElement('li');
-    listItem.textContent = item;
-    list.appendChild(listItem);
+    const element = document.createElement('li');
+
+    element.textContent = item;
+    list.appendChild(element);
   }
 }
 
+// Format estimated guesses.
 function formatGuesses(guesses) {
   if (guesses < 1000000) {
-    return Math.round(guesses).toLocaleString('en-US');
+    return Math.round(guesses).toLocaleString();
   }
 
   return guesses.toExponential(2);
@@ -49,141 +81,335 @@ function yesOrNo(value) {
   return value ? 'Yes' : 'No';
 }
 
+// Validate password input.
+function validatePassword(password) {
+  if (password.length === 0) {
+    status.textContent = 'Please enter a password.';
+    return false;
+  }
+
+  if ([...password].length > MAX_PASSWORD_LENGTH) {
+    status.textContent =
+      `Password cannot exceed ${MAX_PASSWORD_LENGTH} characters.`;
+
+    return false;
+  }
+
+  return true;
+}
+
+// Cancel any active breach request.
+function cancelBreachRequest() {
+  if (activeBreachController) {
+    activeBreachController.abort();
+    activeBreachController = null;
+  }
+
+  breachButton.disabled = false;
+  breachButton.textContent = 'Check Breaches';
+}
+
+// Reset analysis and breach results.
 function resetResults() {
+  cancelBreachRequest();
+
   dashboard.hidden = true;
+  breachResult.hidden = true;
+
+  breachLabel.textContent = '';
+  breachLabel.className = 'breach-label';
+
+  setText('breach-description', '');
+
   status.textContent = '';
 }
 
-function renderAnalysis(analysis) {
+// Display strength analysis.
+function renderAnalysis(result) {
   dashboard.hidden = false;
 
-  // Strength meter
-  setText('strength-label', analysis.strength);
-  setText('strength-score', `${analysis.score}/4`);
+  setText('strength-label', result.strength);
+  setText('strength-score', `${result.score}/4`);
 
-  const strengthBar = document.getElementById('strength-bar');
-  const strengthLabel = document.getElementById('strength-label');
+  const strengthBar =
+    document.getElementById('strength-bar');
 
   strengthBar.style.width =
-    `${(analysis.score + 1) * 20}%`;
+    `${(result.score + 1) * 20}%`;
 
   strengthBar.style.backgroundColor =
-    strengthColors[analysis.score];
+    strengthColors[result.score];
 
-  strengthLabel.style.color =
-    strengthColors[analysis.score];
+  document.getElementById('strength-label')
+    .style.color = strengthColors[result.score];
 
-  // Password characteristics
-  setText('password-length', analysis.length);
+  setText('password-length', result.length);
 
   setText(
     'character-types',
-    `${analysis.characterTypes}/4`
+    `${result.characterTypes}/4`
   );
 
   setText(
     'estimated-guesses',
-    formatGuesses(analysis.guesses)
+    formatGuesses(result.guesses)
   );
 
   renderList('character-list', [
-    `Lowercase letters: ${yesOrNo(analysis.hasLowercase)}`,
-    `Uppercase letters: ${yesOrNo(analysis.hasUppercase)}`,
-    `Numbers: ${yesOrNo(analysis.hasNumbers)}`,
-    `Special characters: ${yesOrNo(analysis.hasSpecialCharacters)}`,
-    `Whitespace: ${yesOrNo(analysis.hasWhitespace)}`
+    `Lowercase: ${yesOrNo(result.hasLowercase)}`,
+    `Uppercase: ${yesOrNo(result.hasUppercase)}`,
+    `Numbers: ${yesOrNo(result.hasNumbers)}`,
+    `Special characters: ${yesOrNo(result.hasSpecialCharacters)}`,
+    `Whitespace: ${yesOrNo(result.hasWhitespace)}`
   ]);
 
-  // Recognized patterns
   renderList(
     'pattern-list',
-    analysis.patterns.length > 0
-      ? analysis.patterns
-      : ['No recognized predictable patterns detected.']
+    result.patterns.length > 0
+      ? result.patterns
+      : ['No common patterns detected.']
   );
 
-  // Cracking time estimates
   setText(
     'online-throttled',
-    analysis.crackTimes.onlineThrottled
+    result.crackTimes.onlineThrottled
   );
 
   setText(
     'online-unthrottled',
-    analysis.crackTimes.onlineUnthrottled
+    result.crackTimes.onlineUnthrottled
   );
 
   setText(
     'offline-slow',
-    analysis.crackTimes.offlineSlowHash
+    result.crackTimes.offlineSlowHash
   );
 
   setText(
     'offline-fast',
-    analysis.crackTimes.offlineFastHash
+    result.crackTimes.offlineFastHash
   );
 
-  // Security recommendations
   renderList(
     'recommendation-list',
-    analysis.recommendations
+    result.recommendations
   );
 
   status.textContent = 'Password analysis complete.';
 }
 
+// Run local password analysis.
 function runAnalysis() {
   const password = passwordInput.value;
 
-  resetResults();
+  dashboard.hidden = true;
+  status.textContent = '';
 
-  if (password.length === 0) {
-    status.textContent = 'Please enter a password.';
-    return;
-  }
-
-  if ([...password].length > MAX_PASSWORD_LENGTH) {
-    status.textContent =
-      `Please use no more than ${MAX_PASSWORD_LENGTH} characters.`;
+  if (!validatePassword(password)) {
     return;
   }
 
   try {
-    const analysis = analyzePassword(password);
-    renderAnalysis(analysis);
+    const result = analyzePassword(password);
+
+    renderAnalysis(result);
+
   } catch {
     status.textContent =
-      'Unable to analyze this password. Please try another test password.';
+      'Unable to analyze this password.';
   }
 }
 
-toggleButton.addEventListener('click', () => {
-  const isHidden = passwordInput.type === 'password';
+// Render breach detection results.
+function renderBreach(result) {
+  breachResult.hidden = false;
 
-  passwordInput.type = isHidden ? 'text' : 'password';
+  breachLabel.className = 'breach-label';
 
-  toggleButton.textContent = isHidden ? 'Hide' : 'Show';
+  if (result.status === 'compromised') {
+    breachLabel.classList.add('danger');
 
-  toggleButton.setAttribute(
-    'aria-pressed',
-    String(isHidden)
-  );
-});
+    breachLabel.textContent =
+      'Compromised Password';
 
-analyzeButton.addEventListener('click', runAnalysis);
+    setText(
+      'breach-description',
+      `This password appears ${result.count.toLocaleString()} times in the breach database. Do not use it.`
+    );
 
-passwordInput.addEventListener('keydown', (event) => {
-  if (event.key === 'Enter') {
-    event.preventDefault();
-    runAnalysis();
+  } else if (result.status === 'not-found') {
+    breachLabel.classList.add('success');
+
+    breachLabel.textContent = 'No Known Match';
+
+    setText(
+      'breach-description',
+      'No matching password was found in the database. This does not guarantee that the password is secure.'
+    );
+
+  } else {
+    breachLabel.classList.add('warning');
+
+    breachLabel.textContent = 'Exposure Unknown';
+
+    setText(
+      'breach-description',
+      'The breach database could not be checked. Please try again later.'
+    );
   }
-});
+}
 
-passwordInput.addEventListener('input', resetResults);
+// Run optional external breach lookup.
+async function runBreachCheck() {
+  const password = passwordInput.value;
 
-clearButton.addEventListener('click', () => {
+  status.textContent = '';
+
+  cancelBreachRequest();
+  breachResult.hidden = true;
+
+  if (!validatePassword(password)) {
+    return;
+  }
+
+  const controller = new AbortController();
+
+  activeBreachController = controller;
+
+  breachButton.disabled = true;
+  breachButton.textContent = 'Checking...';
+
+  breachResult.hidden = false;
+  breachLabel.className = 'breach-label';
+
+  breachLabel.textContent =
+    'Checking breach database...';
+
+  setText(
+    'breach-description',
+    'Sending only the hash prefix.'
+  );
+
+  try {
+    const result = await checkPasswordBreach(
+      password,
+      { signal: controller.signal }
+    );
+
+    // Ignore outdated requests.
+    if (
+      controller.signal.aborted ||
+      activeBreachController !== controller ||
+      passwordInput.value !== password
+    ) {
+      return;
+    }
+
+    renderBreach(result);
+
+  } catch {
+    if (activeBreachController === controller) {
+      renderBreach({ status: 'unknown' });
+    }
+
+  } finally {
+    if (activeBreachController === controller) {
+      activeBreachController = null;
+
+      breachButton.disabled = false;
+      breachButton.textContent = 'Check Breaches';
+    }
+  }
+}
+
+// Generate a secure password.
+function runGenerator() {
+  generatorStatus.textContent = '';
+
+  generatedPassword.value = '';
+  generatedResult.hidden = true;
+
+  try {
+    const password = generatePassword({
+      length: Number(lengthInput.value),
+
+      lowercase: document.getElementById(
+        'include-lowercase'
+      ).checked,
+
+      uppercase: document.getElementById(
+        'include-uppercase'
+      ).checked,
+
+      numbers: document.getElementById(
+        'include-numbers'
+      ).checked,
+
+      symbols: document.getElementById(
+        'include-symbols'
+      ).checked
+    });
+
+    generatedPassword.value = password;
+    generatedResult.hidden = false;
+
+    generatorStatus.textContent =
+      'Secure password generated locally.';
+
+  } catch (error) {
+    generatorStatus.textContent = error.message;
+  }
+}
+
+// Copy generated password with explicit user action.
+async function copyGeneratedPassword() {
+  if (!generatedPassword.value) {
+    return;
+  }
+
+  try {
+    await navigator.clipboard.writeText(
+      generatedPassword.value
+    );
+
+    generatorStatus.textContent =
+      'Password copied. Your system clipboard may retain it.';
+
+  } catch {
+    generatorStatus.textContent =
+      'Clipboard unavailable. Select and copy the password manually.';
+  }
+}
+
+// Transfer generated password to the analyzer.
+function useGeneratedPassword() {
+  if (!generatedPassword.value) {
+    return;
+  }
+
+  resetResults();
+
+  passwordInput.value = generatedPassword.value;
+
+  passwordInput.type = 'password';
+
+  toggleButton.textContent = 'Show';
+  toggleButton.setAttribute('aria-pressed', 'false');
+
+  runAnalysis();
+
+  passwordInput.focus();
+}
+
+// Clear sensitive values from the interface.
+function clearAll() {
   passwordInput.value = '';
   passwordInput.type = 'password';
+
+  generatedPassword.value = '';
+  generatedResult.hidden = true;
+
+  generatorStatus.textContent = '';
 
   toggleButton.textContent = 'Show';
   toggleButton.setAttribute('aria-pressed', 'false');
@@ -191,4 +417,56 @@ clearButton.addEventListener('click', () => {
   resetResults();
 
   passwordInput.focus();
+}
+
+// Event listeners
+toggleButton.addEventListener('click', () => {
+  const show = passwordInput.type === 'password';
+
+  passwordInput.type = show ? 'text' : 'password';
+
+  toggleButton.textContent = show ? 'Hide' : 'Show';
+
+  toggleButton.setAttribute(
+    'aria-pressed',
+    String(show)
+  );
+});
+
+analyzeButton.addEventListener('click', runAnalysis);
+
+breachButton.addEventListener('click', runBreachCheck);
+
+clearButton.addEventListener('click', clearAll);
+
+passwordInput.addEventListener('input', resetResults);
+
+passwordInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') {
+    runAnalysis();
+  }
+});
+
+lengthInput.addEventListener('input', () => {
+  lengthValue.textContent = lengthInput.value;
+});
+
+generateButton.addEventListener('click', runGenerator);
+
+copyButton.addEventListener('click', copyGeneratedPassword);
+
+usePasswordButton.addEventListener(
+  'click',
+  useGeneratedPassword
+);
+
+// Invalidate old generated passwords when settings change.
+document.querySelectorAll(
+  '.character-options input, #generator-length'
+).forEach(element => {
+  element.addEventListener('input', () => {
+    generatedPassword.value = '';
+    generatedResult.hidden = true;
+    generatorStatus.textContent = '';
+  });
 });

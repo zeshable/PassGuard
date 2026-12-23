@@ -1,47 +1,59 @@
 
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0"
-    />
-    <meta
-      name="description"
-      content="PassGuard is a privacy-focused password security analyzer."
-    />
-    <title>PassGuard | Password Security Analyzer</title>
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0" />
+
+    <meta name="description"
+          content="PassGuard is a privacy-conscious password security analyzer and generator." />
+
+    <meta name="referrer" content="no-referrer" />
+
+    <title>PassGuard | Password Security Suite</title>
   </head>
 
   <body>
     <header class="site-header">
-      <div class="brand">PassGuard</div>
-      <p>Advanced Password Security Analyzer</p>
-      <span class="version">Security Engine v0.3</span>
+      <div class="header-inner">
+        <div>
+          <div class="brand">PassGuard</div>
+          <p class="brand-subtitle">
+            Password Security Suite
+          </p>
+        </div>
+
+        <span class="version">Security Engine v0.5</span>
+      </div>
     </header>
 
-    <main>
-      <section class="analyzer">
-        <h1>How secure is your password?</h1>
+    <main class="layout">
+
+      <section class="panel analyzer">
+        <span class="eyebrow">SECURITY ANALYSIS</span>
+
+        <h1>Password Security Analyzer</h1>
 
         <p class="description">
-          Evaluate password strength, predictable patterns,
-          and estimated resistance to guessing attacks.
+          Evaluate password strength, identify predictable
+          patterns, and check known breach exposure.
         </p>
 
         <div class="privacy-notice">
-          Analysis runs locally in your browser.
-          Use fictional test passwords rather than active credentials.
+          Strength analysis and generation run locally.
+          Optional breach checks send only a five-character
+          hash prefix to Pwned Passwords.
+          Use fictional passwords while testing.
         </div>
 
-        <label for="password">Enter a test password</label>
+        <label for="password">Enter password</label>
 
         <div class="password-container">
           <input
-            type="password"
             id="password"
-            placeholder="Enter a test password..."
+            type="password"
+            placeholder="Enter a test password"
             autocomplete="off"
             autocapitalize="off"
             spellcheck="false"
@@ -50,6 +62,7 @@
 
           <button
             id="toggle-password"
+            class="secondary"
             type="button"
             aria-pressed="false"
           >
@@ -57,8 +70,8 @@
           </button>
         </div>
 
-        <p id="password-help" class="helper-text">
-          Maximum analysis length: 128 Unicode code points.
+        <p id="password-help" class="helper">
+          Maximum 128 characters.
         </p>
 
         <div class="button-row">
@@ -66,18 +79,48 @@
             Analyze Password
           </button>
 
-          <button id="clear-button" type="button">
+          <button
+            id="breach-button"
+            class="secondary"
+            type="button"
+          >
+            Check Breaches
+          </button>
+
+          <button
+            id="clear-button"
+            class="secondary"
+            type="button"
+          >
             Clear
           </button>
         </div>
 
         <p id="status" role="status" aria-live="polite"></p>
 
-        <section id="analysis-dashboard" hidden>
-          <div class="result-card">
-            <h2>Password strength</h2>
+        <section
+          id="breach-result"
+          class="result-card"
+          hidden
+        >
+          <h2>Known Breach Exposure</h2>
 
-            <div class="strength-header">
+          <div
+            id="breach-label"
+            class="breach-label"
+            role="status"
+            aria-live="polite"
+          ></div>
+
+          <p id="breach-description"></p>
+        </section>
+
+        <section id="analysis-dashboard" hidden>
+
+          <article class="result-card">
+            <h2>Password Strength</h2>
+
+            <div class="strength-heading">
               <span id="strength-label"></span>
               <span id="strength-score"></span>
             </div>
@@ -86,13 +129,13 @@
               <div id="strength-bar"></div>
             </div>
 
-            <p class="helper-text">
-              Estimated guessability, not a guarantee of security.
+            <p class="helper">
+              Estimated strength, not a security guarantee.
             </p>
-          </div>
+          </article>
 
-          <div class="result-card">
-            <h2>Password characteristics</h2>
+          <article class="result-card">
+            <h2>Password Characteristics</h2>
 
             <div class="metrics-grid">
               <div class="metric">
@@ -101,73 +144,221 @@
               </div>
 
               <div class="metric">
-                <span>Character types</span>
+                <span>Character Types</span>
                 <strong id="character-types"></strong>
               </div>
 
               <div class="metric full-width">
-                <span>Estimated guesses</span>
+                <span>Estimated Guesses</span>
                 <strong id="estimated-guesses"></strong>
               </div>
             </div>
 
             <ul id="character-list" class="detail-list"></ul>
-          </div>
+          </article>
 
-          <div class="result-card">
-            <h2>Detected patterns</h2>
+          <article class="result-card">
+            <h2>Detected Patterns</h2>
             <ul id="pattern-list" class="detail-list"></ul>
-          </div>
+          </article>
 
-          <div class="result-card">
-            <h2>Estimated cracking times</h2>
+          <article class="result-card">
+            <h2>Estimated Cracking Times</h2>
 
             <div class="attack-grid">
-              <div class="attack-card">
-                <span>Online — rate limited</span>
+              <div class="metric">
+                <span>Online — Rate Limited</span>
                 <strong id="online-throttled"></strong>
                 <small>100 guesses/hour</small>
               </div>
 
-              <div class="attack-card">
-                <span>Online — unthrottled</span>
+              <div class="metric">
+                <span>Online — Unthrottled</span>
                 <strong id="online-unthrottled"></strong>
                 <small>10 guesses/second</small>
               </div>
 
-              <div class="attack-card">
-                <span>Offline — slow hash</span>
+              <div class="metric">
+                <span>Offline — Slow Hash</span>
                 <strong id="offline-slow"></strong>
                 <small>10,000 guesses/second</small>
               </div>
 
-              <div class="attack-card">
-                <span>Offline — fast hash</span>
+              <div class="metric">
+                <span>Offline — Fast Hash</span>
                 <strong id="offline-fast"></strong>
                 <small>10 billion guesses/second</small>
               </div>
             </div>
 
-            <p class="helper-text">
-              Estimates depend on the attacker's resources,
-              guessing strategy, and the authentication system.
+            <p class="helper">
+              These are modeled attack scenarios.
+              No actual cracking attack is performed.
             </p>
-          </div>
+          </article>
 
-          <div class="result-card">
-            <h2>Security recommendations</h2>
+          <article class="result-card">
+            <h2>Security Recommendations</h2>
+
             <ul
               id="recommendation-list"
               class="detail-list"
             ></ul>
-          </div>
+          </article>
+
         </section>
       </section>
+
+      <aside class="sidebar">
+
+        <section class="panel generator">
+          <span class="eyebrow">SECURE GENERATION</span>
+
+          <h2>Password Generator</h2>
+
+          <p class="description">
+            Create random passwords using the
+            Web Crypto API.
+          </p>
+
+          <div class="length-heading">
+            <label for="generator-length">
+              Password Length
+            </label>
+
+            <output
+              id="length-value"
+              for="generator-length"
+            >24</output>
+          </div>
+
+          <input
+            id="generator-length"
+            type="range"
+            min="16"
+            max="128"
+            value="24"
+          />
+
+          <div class="range-labels">
+            <span>16</span>
+            <span>128</span>
+          </div>
+
+          <fieldset class="character-options">
+            <legend>Character Categories</legend>
+
+            <label class="option">
+              <input
+                id="include-lowercase"
+                type="checkbox"
+                checked
+              />
+              Lowercase (a-z)
+            </label>
+
+            <label class="option">
+              <input
+                id="include-uppercase"
+                type="checkbox"
+                checked
+              />
+              Uppercase (A-Z)
+            </label>
+
+            <label class="option">
+              <input
+                id="include-numbers"
+                type="checkbox"
+                checked
+              />
+              Numbers (0-9)
+            </label>
+
+            <label class="option">
+              <input
+                id="include-symbols"
+                type="checkbox"
+                checked
+              />
+              Special Characters
+            </label>
+          </fieldset>
+
+          <button id="generate-button" type="button">
+            Generate Secure Password
+          </button>
+
+          <div id="generated-result" hidden>
+            <label for="generated-password">
+              Generated Password
+            </label>
+
+            <input
+              id="generated-password"
+              type="text"
+              readonly
+              autocomplete="off"
+              spellcheck="false"
+            />
+
+            <div class="button-row">
+              <button
+                id="copy-button"
+                class="secondary"
+                type="button"
+              >
+                Copy
+              </button>
+
+              <button
+                id="use-password-button"
+                class="secondary"
+                type="button"
+              >
+                Analyze
+              </button>
+            </div>
+          </div>
+
+          <p
+            id="generator-status"
+            role="status"
+            aria-live="polite"
+          ></p>
+        </section>
+
+        <section class="panel security-info">
+          <span class="eyebrow">PRIVACY BY DESIGN</span>
+
+          <h2>Security Architecture</h2>
+
+          <ul class="detail-list">
+            <li>Local password strength analysis</li>
+            <li>K-anonymity breach detection</li>
+            <li>Cryptographically secure randomness</li>
+            <li>Unbiased character selection</li>
+            <li>No application-level password storage</li>
+            <li>No automatic breach requests</li>
+          </ul>
+        </section>
+
+      </aside>
     </main>
 
     <footer>
-      <p>PassGuard — Privacy-focused password security.</p>
-      <p>Powered by local zxcvbn password estimation.</p>
+      <p>PassGuard | Cybersecurity Portfolio Project</p>
+
+      <p>
+        Powered by
+        <a href="https://github.com/dropbox/zxcvbn"
+           target="_blank"
+           rel="noopener noreferrer">zxcvbn</a>
+        and
+        <a href="https://haveibeenpwned.com/Passwords"
+           target="_blank"
+           rel="noopener noreferrer">Pwned Passwords</a>.
+      </p>
     </footer>
 
     <script type="module" src="/src/main.js"></script>
